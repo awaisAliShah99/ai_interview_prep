@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../widgets/stat_card.dart';
 import '../../widgets/feature_card.dart';
+import '../history/interview_history_screen.dart';
 import '../profile/profile_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -28,22 +29,20 @@ class DashboardScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ProfileScreen(),
-      ),
-    );
-  },
-  icon: const Icon(Icons.person_outline),
-  tooltip: 'My Profile',
-),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfileScreen()),
+              );
+            },
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'My Profile',
+          ),
           IconButton(
             onPressed: () async {
               await AuthService().signOut();
             },
-            
+
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
           ),
@@ -70,10 +69,7 @@ class DashboardScreen extends StatelessWidget {
 
             const Text(
               'Ready to prepare for your next interview?',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
 
             const SizedBox(height: 24),
@@ -84,10 +80,7 @@ class DashboardScreen extends StatelessWidget {
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF6D4AFF),
-                    Color(0xFF4325B8),
-                  ],
+                  colors: [Color(0xFF6D4AFF), Color(0xFF4325B8)],
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
@@ -106,18 +99,12 @@ class DashboardScreen extends StatelessWidget {
                   Text(
                     'Practice smarter with AI-powered '
                     'interview preparation.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                   SizedBox(height: 18),
                   Row(
                     children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        color: Colors.white,
-                      ),
+                      Icon(Icons.auto_awesome, color: Colors.white),
                       SizedBox(width: 8),
                       Text(
                         'Powered by AI',
@@ -137,10 +124,7 @@ class DashboardScreen extends StatelessWidget {
             // Statistics
             const Text(
               'Your Progress',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 15),
@@ -196,28 +180,25 @@ class DashboardScreen extends StatelessWidget {
             // Features
             const Text(
               'Start Practicing',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 15),
 
             FeatureCard(
-            title: 'AI Mock Interview',
-            description: 'Practice real interview questions with AI.',
-            icon: Icons.record_voice_over,
-            color: Color(0xFF6D4AFF),
-            onTap: () {
-              Navigator.push(
-                context,
-              MaterialPageRoute(
-                builder: (context) => const InterviewScreen(),
-      ),
-    );
-  },
-),
+              title: 'AI Mock Interview',
+              description: 'Practice real interview questions with AI.',
+              icon: Icons.record_voice_over,
+              color: Color(0xFF6D4AFF),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const InterviewScreen(),
+                  ),
+                );
+              },
+            ),
 
             const FeatureCard(
               title: 'MCQ Practice',
@@ -233,11 +214,19 @@ class DashboardScreen extends StatelessWidget {
               color: Colors.green,
             ),
 
-            const FeatureCard(
+            FeatureCard(
               title: 'Interview History',
               description: 'Review your previous interview sessions.',
               icon: Icons.history,
               color: Colors.blue,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) => const InterviewHistoryScreen(),
+                  ),
+                );
+              },
             ),
           ],
         ),
