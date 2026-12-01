@@ -6,6 +6,7 @@ import '../../core/services/ai_interview_service.dart';
 import '../../core/services/audio_recording_service.dart';
 import '../../core/services/audio_playback_service.dart';
 import '../../core/services/speech_to_text_service.dart';
+import '../../core/services/interview_history_service.dart';
 
 class InterviewScreen extends StatefulWidget {
   const InterviewScreen({super.key});
@@ -22,11 +23,15 @@ class _InterviewScreenState extends State<InterviewScreen> {
   final AudioRecordingService _recordingService = AudioRecordingService();
   final AudioPlaybackService _playbackService = AudioPlaybackService();
   final SpeechToTextService _speechService = SpeechToTextService();
+  final InterviewHistoryService _interviewHistoryService =
+      InterviewHistoryService();
 
-  final Map<int, String> _recognizedAnswers = {};
+  final Map<int, TextEditingController> _answerControllers = {};
   final Map<int, String> _evaluations = {};
 
   bool _isEvaluating = false;
+  bool _isSaving = false;
+  bool _isSaved = false;
 
   bool _isListening = false;
   bool _speechAvailable = false;
@@ -38,6 +43,25 @@ class _InterviewScreenState extends State<InterviewScreen> {
   bool _isGenerating = false;
   bool _isRecording = false;
   int? _recordingQuestionIndex;
+
+  bool get _canSaveInterview {
+    if (_questions.isEmpty ||
+        _roleController.text.trim().isEmpty ||
+        _experienceController.text.trim().isEmpty) {
+      return false;
+    }
+
+    for (var index = 0; index < _questions.length; index++) {
+      if ((_answerControllers[index]?.text.trim().isNotEmpty ?? false) ==
+              false ||
+          (_evaluations[index]?.trim().isNotEmpty ?? false) == false) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -72,7 +96,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
     setState(() {
       _isListening = true;
       _listeningQuestionIndex = index;
-      _recognizedAnswers[index] = '';
+      _answerControllers[index]!.clear();
+      _evaluations.remove(index);
+      _isSaved = false;
     });
 
     await _speechService.startListening(
@@ -80,10 +106,22 @@ class _InterviewScreenState extends State<InterviewScreen> {
         if (!mounted) return;
 
         setState(() {
-          _recognizedAnswers[index] = text;
+          _answerControllers[index]!.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+          _evaluations.remove(index);
+          _isSaved = false;
         });
       },
     );
+  }
+
+  void _onAnswerChanged(int index) {
+    setState(() {
+      _evaluations.remove(index);
+      _isSaved = false;
+    });
   }
 
   Future<void> _stopListening() async {
@@ -98,11 +136,13 @@ class _InterviewScreenState extends State<InterviewScreen> {
   }
 
   Future<void> _evaluateAnswer(int index) async {
-    final answer = _recognizedAnswers[index]?.trim() ?? '';
+    final answer = _answerControllers[index]?.text.trim() ?? '';
 
     if (answer.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please speak your answer first')),
+        const SnackBar(
+          content: Text('Please enter or speak your answer first'),
+        ),
       );
       return;
     }
@@ -123,6 +163,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
       setState(() {
         _evaluations[index] = evaluation;
+        _isSaved = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -147,12 +188,17 @@ class _InterviewScreenState extends State<InterviewScreen> {
       return;
     }
 
+    for (final controller in _answerControllers.values) {
+      controller.dispose();
+    }
+    _answerControllers.clear();
+
     setState(() {
       _isGenerating = true;
       _questions = [];
       _recordings.clear();
-      _recognizedAnswers.clear();
       _evaluations.clear();
+      _isSaved = false;
     });
 
     try {
@@ -165,6 +211,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
       setState(() {
         _questions = questions;
+        for (var index = 0; index < questions.length; index++) {
+          _answerControllers[index] = TextEditingController();
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -176,6 +225,65 @@ class _InterviewScreenState extends State<InterviewScreen> {
       if (mounted) {
         setState(() {
           _isGenerating = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveInterview() async {
+    if (_isSaving ||
+        _isSaved ||
+        !_canSaveInterview ||
+        _isGenerating ||
+        _isRecording ||
+        _isListening ||
+        _isEvaluating) {
+      return;
+    }
+
+    final questions = List<String>.of(_questions);
+    final answers = List.generate(
+      questions.length,
+      (index) => _answerControllers[index]!.text.trim(),
+    );
+    final evaluations = List.generate(
+      questions.length,
+      (index) => _evaluations[index]!.trim(),
+    );
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      await _interviewHistoryService.saveInterview(
+        targetRole: _roleController.text.trim(),
+        experience: _experienceController.text.trim(),
+        questions: questions,
+        answers: answers,
+        evaluations: evaluations,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSaved = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Interview saved successfully.')),
+      );
+    } on Exception {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to save interview. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
         });
       }
     }
@@ -254,6 +362,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
   void dispose() {
     _roleController.dispose();
     _experienceController.dispose();
+    for (final controller in _answerControllers.values) {
+      controller.dispose();
+    }
 
     unawaited(_recordingService.dispose());
     unawaited(_playbackService.dispose());
@@ -289,6 +400,12 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
             TextField(
               controller: _roleController,
+              enabled: !_isSaving,
+              onChanged: (_) {
+                setState(() {
+                  _isSaved = false;
+                });
+              },
               decoration: const InputDecoration(
                 labelText: 'Target Role',
                 hintText: 'e.g. Flutter Developer',
@@ -300,6 +417,12 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
             TextField(
               controller: _experienceController,
+              enabled: !_isSaving,
+              onChanged: (_) {
+                setState(() {
+                  _isSaved = false;
+                });
+              },
               decoration: const InputDecoration(
                 labelText: 'Experience',
                 hintText: 'e.g. 1 year, Fresh Graduate',
@@ -312,7 +435,8 @@ class _InterviewScreenState extends State<InterviewScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _isGenerating || _isRecording || _isListening
+                onPressed:
+                    _isGenerating || _isRecording || _isListening || _isSaving
                     ? null
                     : _generateQuestions,
                 icon: const Icon(Icons.auto_awesome),
@@ -369,7 +493,8 @@ class _InterviewScreenState extends State<InterviewScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: OutlinedButton.icon(
-                              onPressed: _isRecording || _isListening
+                              onPressed:
+                                  _isRecording || _isListening || _isSaving
                                   ? null
                                   : () => _startListening(i),
                               icon: const Icon(Icons.mic),
@@ -378,32 +503,32 @@ class _InterviewScreenState extends State<InterviewScreen> {
                           ),
                         ],
 
-                        if (_recognizedAnswers.containsKey(i) &&
-                            _recognizedAnswers[i]!.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Your Spoken Answer:',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _answerControllers[i],
+                          enabled:
+                              !_isSaving &&
+                              !_isEvaluating &&
+                              !(_isListening && _listeningQuestionIndex == i),
+                          onChanged: (_) => _onAnswerChanged(i),
+                          keyboardType: TextInputType.multiline,
+                          minLines: 3,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                            labelText: 'Your Answer',
+                            hintText: 'Type your answer in Urdu, Roman Urdu, or English',
+                            alignLabelWithHint: true,
+                            border: OutlineInputBorder(),
                           ),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(_recognizedAnswers[i]!),
-                          ),
-                        ],
+                        ),
 
-                        if (_recognizedAnswers.containsKey(i) &&
-                            _recognizedAnswers[i]!.trim().isNotEmpty) ...[
+                        if (_answerControllers[i]!.text.trim().isNotEmpty) ...[
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: _isEvaluating || _isListening
+                              onPressed:
+                                  _isEvaluating || _isListening || _isSaving
                                   ? null
                                   : () => _evaluateAnswer(i),
                               icon: const Icon(Icons.psychology),
@@ -462,7 +587,8 @@ class _InterviewScreenState extends State<InterviewScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: _isRecording || _isListening
+                              onPressed:
+                                  _isRecording || _isListening || _isSaving
                                   ? null
                                   : () => _startRecording(i),
                               icon: const Icon(Icons.mic),
@@ -502,6 +628,31 @@ class _InterviewScreenState extends State<InterviewScreen> {
                     ),
                   ),
                 ),
+
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed:
+                      _canSaveInterview &&
+                          !_isSaved &&
+                          !_isSaving &&
+                          !_isGenerating &&
+                          !_isRecording &&
+                          !_isListening &&
+                          !_isEvaluating
+                      ? _saveInterview
+                      : null,
+                  icon: const Icon(Icons.save),
+                  label: Text(
+                    _isSaving
+                        ? 'Saving Interview...'
+                        : _isSaved
+                        ? 'Interview Saved'
+                        : 'Save Interview',
+                  ),
+                ),
+              ),
             ],
           ],
         ),
