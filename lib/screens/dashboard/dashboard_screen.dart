@@ -7,6 +7,7 @@ import '../../widgets/stat_card.dart';
 import '../../widgets/feature_card.dart';
 import '../history/interview_history_screen.dart';
 import '../profile/profile_screen.dart';
+import '../analytics/interview_analytics_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -207,11 +208,19 @@ class DashboardScreen extends StatelessWidget {
               color: Colors.orange,
             ),
 
-            const FeatureCard(
+            FeatureCard(
               title: 'Performance & Feedback',
               description: 'Understand your strengths and weaknesses.',
               icon: Icons.analytics_outlined,
               color: Colors.green,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) => const InterviewAnalyticsScreen(),
+                  ),
+                );
+              },
             ),
 
             FeatureCard(

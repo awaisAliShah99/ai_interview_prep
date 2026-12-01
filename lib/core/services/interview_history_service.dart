@@ -95,6 +95,27 @@ class InterviewHistoryService {
     }
   }
 
+  Future<QuerySnapshot<Map<String, dynamic>>>
+  getInterviewHistoryForAnalytics() async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw const InterviewHistoryException('User is not logged in.');
+    }
+
+    try {
+      return await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .collection('interviews')
+          .get();
+    } on FirebaseException {
+      throw const InterviewHistoryException(
+        'Unable to retrieve interview analytics. Please try again.',
+      );
+    }
+  }
+
   Future<DocumentSnapshot<Map<String, dynamic>>> getInterviewById(
     String interviewId,
   ) async {
